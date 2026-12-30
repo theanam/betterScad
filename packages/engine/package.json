@@ -1,6 +1,6 @@
 {
   "name": "libbetterscad",
-  "version": "0.33.4",
+  "version": "0.34.0",
   "description": "The BetterSCAD engine: a complete OpenSCAD implementation plus BetterSCAD's extensions (rounded cube(r), negative(), thread(), gear(), get_size() and more) and .bscad files. Parse, validate and render to meshes, read Customizer parameters, export STL, 3MF, OFF, AMF, SVG and DXF, and write plain OpenSCAD back out. Node, Web Workers and the browser. No DOM, no UI.",
   "keywords": [
     "openscad",

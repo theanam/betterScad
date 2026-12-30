@@ -411,5 +411,5 @@ export { manifoldToMesh, meshToManifold } from './kernel/primitives.js';
 export type { Assembly, Piece, RGBA } from './kernel/geometry.js';
 
 /** Engine version, reported by `betterscad --version` and the about panel. */
-export const ENGINE_VERSION = '0.33.4';
+export const ENGINE_VERSION = '0.34.0';
 export { cosSinDegrees } from './scene.js';

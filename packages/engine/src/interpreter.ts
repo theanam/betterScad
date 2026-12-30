@@ -1214,6 +1214,7 @@ class Interpreter {
       case 'unary': {
         const operand = this.evalExpr(expr.operand, scope);
         if (expr.op === '!') return !isTruthy(operand);
+        if (expr.op === '~') return typeof operand === 'number' ? (~toUint32(operand)) >>> 0 : undefined;
         if (expr.op === '+') return typeof operand === 'number' ? operand : undefined;
         if (typeof operand === 'number') return -operand;
         if (Array.isArray(operand)) return operand.map((e) => (typeof e === 'number' ? -e : undefined));
@@ -1382,6 +1383,11 @@ class Interpreter {
         return this.divide(a, b);
       case '*':
         return this.multiply(a, b, span);
+      case '&':
+      case '|':
+      case '<<':
+      case '>>':
+        return bitwise(op, a, b);
       default:
         return undefined;
     }
@@ -3890,3 +3896,35 @@ export function evaluate(file: ScadFile, options: EvaluateOptions = {}): Evaluat
 }
 
 export { IDENTITY, matMultiply };
+
+/**
+ * A number as an unsigned 32-bit integer, the way the bitwise operators read
+ * it: the fraction is dropped, and the value wraps modulo 2^32, so `-1` is
+ * `4294967295`. Infinities and NaN read as `0`.
+ */
+function toUint32(x: number): number {
+  return x >>> 0;
+}
+
+/**
+ * `&`, `|`, `<<` and `>>` on two numbers; anything else is `undef`.
+ *
+ * Results are unsigned 32-bit. `>>` fills with zeros. A shift count is read
+ * the same way as its operand, and shifting by 32 or more clears every bit
+ * rather than wrapping the count as JavaScript's own shifts would.
+ */
+function bitwise(op: '&' | '|' | '<<' | '>>', a: Value, b: Value): Value {
+  if (typeof a !== 'number' || typeof b !== 'number') return undefined;
+  const x = toUint32(a);
+  const y = toUint32(b);
+  switch (op) {
+    case '&':
+      return (x & y) >>> 0;
+    case '|':
+      return (x | y) >>> 0;
+    case '<<':
+      return y >= 32 ? 0 : (x << y) >>> 0;
+    case '>>':
+      return y >= 32 ? 0 : x >>> y;
+  }
+}

@@ -133,10 +133,12 @@ export const scadStreamParser = StreamLanguage.define<ScadState>({
     }
 
     if (matchText(stream, /^"(?:[^"\\]|\\.)*"?/) !== undefined) return 'string';
+    if (matchText(stream, /^0[xX][0-9a-fA-F]+/) !== undefined) return 'number';
     if (matchText(stream, /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/) !== undefined) return 'number';
     if (matchText(stream, /^\$[A-Za-z_][A-Za-z0-9_]*/) !== undefined) return 'scadSpecialVar';
 
-    const word = matchText(stream, /^[A-Za-z_][A-Za-z0-9_]*/);
+    // Names may use any script (Unicode Standard Annex 31), as the engine allows.
+    const word = matchText(stream, /^[\p{ID_Start}_][\p{ID_Continue}]*/u);
     if (word !== undefined) {
       if (KEYWORDS.has(word)) return 'keyword';
       if (CONSTANTS.has(word)) return 'scadConstant';
@@ -157,7 +159,7 @@ export const scadStreamParser = StreamLanguage.define<ScadState>({
       return atStatementStart ? 'scadModifier' : 'operator';
     }
 
-    if (matchText(stream, /^(?:<=|>=|==|!=|&&|\|\||[+\-*/%^<>=!?:])/) !== undefined) return 'operator';
+    if (matchText(stream, /^(?:<<|>>|<=|>=|==|!=|&&|\|\||[+\-*/%^<>=!?:&|~])/) !== undefined) return 'operator';
     if (matchText(stream, /^[[\]{}(),;.]/) !== undefined) return 'punctuation';
 
     stream.next();

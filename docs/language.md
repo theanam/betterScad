@@ -28,6 +28,9 @@ Everything below is implemented and covered by tests:
 **Control flow** — `if`/`else`, `for`, `intersection_for`, `let`, C-style `for`,
 list comprehensions with `for`, `if`/`else`, `let` and `each`
 
+**From OpenSCAD 2026.11** — hexadecimal numbers (`0xFF`), the bitwise
+operators `&`, `|`, `~`, `<<` and `>>`, and names in any script (`größe`, `π`)
+
 **Definitions** — `module`, `function`, function literals (`function (x) …`),
 recursion, `children()` with index/range/vector selectors, `$children`
 

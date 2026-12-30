@@ -54,12 +54,17 @@ export const KEYWORDS = new Set([
  * (`<=` must win over `<`, `&&` over a stray `&`).
  */
 const PUNCTUATORS = [
+  '<<',
+  '>>',
   '<=',
   '>=',
   '==',
   '!=',
   '&&',
   '||',
+  '&',
+  '|',
+  '~',
   '^',
   '+',
   '-',
@@ -88,12 +93,32 @@ function isDigit(c: string): boolean {
   return c >= '0' && c <= '9';
 }
 
-function isIdentStart(c: string): boolean {
-  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_' || c === '$';
+function isHexDigit(c: string | undefined): boolean {
+  return !!c && /[0-9a-fA-F]/.test(c);
 }
 
-function isIdentPart(c: string): boolean {
-  return isIdentStart(c) || isDigit(c);
+/**
+ * Identifiers follow Unicode Standard Annex 31: a letter (of any script), `_`
+ * or `$`, then letters, digits and combining marks. The ASCII tests run first
+ * because nearly every identifier is plain ASCII.
+ */
+const ID_START = /\p{ID_Start}/u;
+const ID_CONTINUE = /\p{ID_Continue}/u;
+
+function isIdentStart(ch: string): boolean {
+  if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch === '_' || ch === '$') return true;
+  return ch > '\x7f' && ID_START.test(ch);
+}
+
+function isIdentPart(ch: string): boolean {
+  if (isIdentStart(ch) || isDigit(ch)) return true;
+  return ch > '\x7f' && ID_CONTINUE.test(ch);
+}
+
+/** The whole character at `i`, two UTF-16 units for one outside the BMP. */
+function charAt(source: string, i: number): string {
+  const cp = source.codePointAt(i);
+  return cp === undefined ? '' : String.fromCodePoint(cp);
 }
 
 export interface LexResult {
@@ -210,6 +235,19 @@ export function lex(source: string, file = '<input>'): LexResult {
         advance();
       }
       push(T.IncludePath, path, start);
+      continue;
+    }
+
+    // --- hexadecimal numbers: `0xFF` ---
+    if (c === '0' && (source[i + 1] === 'x' || source[i + 1] === 'X') && isHexDigit(source[i + 2])) {
+      const start = here();
+      let text = source.slice(i, i + 2);
+      advance(2);
+      while (i < source.length && isHexDigit(source[i])) {
+        text += source[i];
+        advance();
+      }
+      push(T.Number, text, start, Number.parseInt(text.slice(2), 16));
       continue;
     }
 
@@ -333,12 +371,12 @@ export function lex(source: string, file = '<input>'): LexResult {
     }
 
     // --- identifiers and keywords ---
-    if (isIdentStart(c)) {
+    if (isIdentStart(charAt(source, i))) {
       const start = here();
       let text = '';
-      while (i < source.length && isIdentPart(source[i])) {
-        text += source[i];
-        advance();
+      for (let ch = charAt(source, i); ch && isIdentPart(ch); ch = charAt(source, i)) {
+        text += ch;
+        advance(ch.length);
       }
       push(KEYWORDS.has(text) ? T.Keyword : T.Identifier, text, start);
       continue;
@@ -355,10 +393,11 @@ export function lex(source: string, file = '<input>'): LexResult {
 
     // --- anything else ---
     const start = here();
-    advance();
+    const stray = charAt(source, i);
+    advance(stray.length);
     diagnostics.push({
       severity: 'error',
-      message: `Unexpected character ${JSON.stringify(c)}.`,
+      message: `Unexpected character ${JSON.stringify(stray)}.`,
       span: spanFrom(start),
       code: 'lex.unexpected-char',
     });

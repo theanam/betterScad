@@ -17,6 +17,7 @@ import {
   Parameter,
   ScadFile,
   Statement,
+  UnaryOp,
 } from './ast.js';
 import { Diagnostic, SourceSpan, mergeSpans } from './diagnostics.js';
 import { T, Token, lex } from './lexer.js';
@@ -47,7 +48,13 @@ export interface ParseResult {
 
 class ParseAbort extends Error {}
 
-/** Binary operator precedence; higher binds tighter. */
+/**
+ * Binary operator precedence; higher binds tighter.
+ *
+ * The bitwise operators sit *above* the comparisons, unlike C, so that
+ * `x & 1 == 0` asks whether the low bit is clear rather than and-ing `x` with
+ * `1 == 0`. Shifts sit just below `+`/`-`, as in C.
+ */
 const BINARY_PRECEDENCE: Record<string, number> = {
   '||': 1,
   '&&': 2,
@@ -57,11 +64,15 @@ const BINARY_PRECEDENCE: Record<string, number> = {
   '<=': 4,
   '>': 4,
   '>=': 4,
-  '+': 5,
-  '-': 5,
-  '*': 6,
-  '/': 6,
-  '%': 6,
+  '|': 5,
+  '&': 6,
+  '<<': 7,
+  '>>': 7,
+  '+': 8,
+  '-': 8,
+  '*': 9,
+  '/': 9,
+  '%': 9,
   // `^` is deliberately absent: exponentiation binds tighter than unary minus
   // (`-2 ^ 2` is -4), which the precedence-climbing loop cannot express. It is
   // handled by `parsePower` instead.
@@ -553,12 +564,12 @@ class Parser {
   }
 
   private parseUnary(): Expr {
-    if (this.atPunct('-', '+', '!')) {
+    if (this.atPunct('-', '+', '!', '~')) {
       const opTok = this.next();
       const operand = this.parseUnary();
       return {
         kind: 'unary',
-        op: opTok.text as '-' | '+' | '!',
+        op: opTok.text as UnaryOp,
         operand,
         span: mergeSpans(opTok.span, operand.span)!,
       };

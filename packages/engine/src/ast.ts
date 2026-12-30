@@ -119,9 +119,12 @@ export interface MemberExpr extends NodeBase {
   property: string;
 }
 
+/** `~` is bitwise not, on the number read as an unsigned 32-bit integer. */
+export type UnaryOp = '-' | '+' | '!' | '~';
+
 export interface UnaryExpr extends NodeBase {
   kind: 'unary';
-  op: '-' | '+' | '!';
+  op: UnaryOp;
   operand: Expr;
 }
 
@@ -139,7 +142,12 @@ export type BinaryOp =
   | '=='
   | '!='
   | '&&'
-  | '||';
+  | '||'
+  // Bitwise, on numbers read as unsigned 32-bit integers.
+  | '&'
+  | '|'
+  | '<<'
+  | '>>';
 
 export interface BinaryExpr extends NodeBase {
   kind: 'binary';

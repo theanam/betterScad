@@ -1127,6 +1127,8 @@ Assignments still evaluate in source order, so a *read* on an earlier line sees 
 
 Values are numbers, booleans, strings, ranges, lists, functions, or `undef`. Lists are written `[1, 2, 3]` and indexed from zero: `v[0]`. A list can hold anything, including other lists.
 
+Names may be written in any script — `größe`, `π`, `名前` — as long as they start with a letter or `_`. Numbers can be written in hexadecimal: `0xFF` is `255`.
+
 Comments are `//` to the end of the line, or `/* … */` across several.
 
 See also: [`module`](#entry-module) · [`function`](#entry-function) · [`let()`](#entry-let)
@@ -1136,7 +1138,7 @@ See also: [`module`](#entry-module) · [`function`](#entry-function) · [`let()`
 ### Operators
 
 ```
-+  -  *  /  %  ^   <  <=  ==  !=  >=  >   &&  ||  !   ? :   v[i]   [a : b]
++  -  *  /  %  ^   <  <=  ==  !=  >=  >   &&  ||  !   &  |  ~  <<  >>   ? :   v[i]   [a : b]
 ```
 
 The arithmetic and comparison symbols. Most behave the way you would expect from a calculator; the ones worth knowing about are what `*` does to two lists, and the fact that `/` never rounds.
@@ -1160,6 +1162,17 @@ ECHO: [11, 22, 33], [2, 4, 6], 11
 *The last one is the dot product: two lists multiplied together give one number.*
 
 ```scad
+flags = 0x0C;
+echo(flags & 4, flags | 1, 1 << 4, flags >> 2, flags & 1 == 0);
+```
+
+```
+ECHO: 4, 13, 16, 3, true
+```
+
+*Bitwise operators, on a number written in hexadecimal.*
+
+```scad
 v = [10, 20, 30];
 echo(v[1], v[9], [1, 2] == [1, 2]);
 ```
@@ -1179,6 +1192,10 @@ That `%` is unrelated to the `%` that makes a shape a ghost. They never collide:
 **Comparison** is `< <= == != >= >`. `==` compares lists element by element, however deeply nested, so `[1, 2] == [1, 2]` is `true`. Strings compare in dictionary order.
 
 **Logic** is `&&` (and), `||` (or) and `!` (not). `&&` and `||` stop as soon as the answer is known, so the right-hand side of `is_list(x) && len(x) > 0` is safe.
+
+**Bits** are `&` (and), `|` (or), `~` (not), `<<` and `>>` (shift). They read each number as a whole number from `0` to `4294967295` — the fraction is dropped and a negative wraps round, so `~0` is `4294967295` — and give back one too. `>>` shifts in zeros. There is no exclusive-or: `^` is already the power.
+
+Unlike C, `&` and `|` bind tighter than the comparisons, so `x & 1 == 0` asks whether the lowest bit of `x` is clear. Shifts bind just looser than `+` and `-`.
 
 `condition ? a : b` picks between two **values**, and works anywhere a value does — including inside a function, where `if` cannot go.
 

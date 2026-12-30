@@ -353,3 +353,49 @@ test('transpiler round-trips stock constructs, modifiers included', () => {
   assert.ok(printed.includes('*cylinder'));
   assert.ok(printed.includes('each'));
 });
+
+// --- OpenSCAD 2026.11: hex numbers, bitwise operators, Unicode names ---------
+
+test('hexadecimal numbers', async () => {
+  assert.deepEqual(await echoes('echo(0xFF, 0x10, 0XaB, 0x0);'), ['255, 16, 171, 0']);
+  // `0x` with no digit after it is not a hex number.
+  const numbers = lex('0xg').tokens.filter((t) => t.kind === 'number').map((t) => t.value);
+  assert.deepEqual(numbers, [0]);
+});
+
+test('bitwise operators work on unsigned 32-bit integers', async () => {
+  assert.deepEqual(await echoes('echo(6 & 3, 5 | 2, ~0, ~5, 1 << 4, 256 >> 2);'), [
+    '2, 7, 4294967295, 4294967290, 16, 64',
+  ]);
+  // Fractions drop, negatives wrap, `>>` fills with zeros, wide shifts clear.
+  assert.deepEqual(await echoes('echo(3.7 | 0, -1 >> 28, 1 << 32, 1 << 31);'), [
+    '3, 15, 0, 2147483648',
+  ]);
+  // Anything that is not a number gives undef.
+  assert.deepEqual(await echoes('echo([1] & 2, "a" | 1, ~undef, 1 << true);'), [
+    'undef, undef, undef, undef',
+  ]);
+});
+
+test('bitwise precedence: & and | above comparisons, shifts below + and -', async () => {
+  assert.deepEqual(
+    await echoes('x = 6; echo(x & 1 == 0, 1 + 2 << 1, 1 | 2 & 4, 1 | 2 < 4, ~1 & 3, -1 & 1);'),
+    ['true, 6, 1, true, 2, 1'],
+  );
+});
+
+test('bitwise operators survive the legacy round-trip', async () => {
+  const source = 'm = 0xF0; v = (~m & 0xFF) | (1 << 2) >> 1; echo(v);';
+  const { source: printed } = transpileToLegacyScad(parse(source).file, { header: false });
+  assert.equal(parse(printed).diagnostics.filter((d) => d.severity === 'error').length, 0);
+  assert.deepEqual(await echoes(printed), await echoes(source));
+  assert.deepEqual(describeExtensions(parse(source).file), []);
+});
+
+test('names may use any script (Unicode Standard Annex 31)', async () => {
+  assert.deepEqual(await echoes('größe = 3; π = 3.14; 名前 = "x"; _ä1 = 2; echo(größe, π, 名前, _ä1);'), [
+    '3, 3.14, "x", 2',
+  ]);
+  // A character outside the BMP that is not a letter is still one error.
+  assert.deepEqual(await errorsOf('echo(😀);'), ['Unexpected character "😀".']);
+});
